@@ -1,0 +1,5 @@
+Experimento,Params,Melhor Epoca,Val Loss,Test Loss,Test PPL,Regiao (%),Turno (%),Orcamento (%),Todas Regras (%)
+0. Baseline (Bigrama),0,-,-,2.2291,9.29,17.1,64.5,64.4,9.4
+EXP1_MiniGPT_d64_L2_Adam,87168,16,1.5499,1.5531,4.73,100.0,99.6,97.2,96.9
+EXP2_MiniGPT_d64_L3_AdamW,120384,15,1.5443,1.5513,4.72,100.0,99.2,97.4,96.6
+EXP3_MiniGPT_d128_L2_AdamW,305408,11,1.5388,1.5389,4.66,99.8,99.5,95.4,94.6

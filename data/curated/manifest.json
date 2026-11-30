@@ -1,0 +1,29 @@
+{
+  "projeto": "MiniGPT-Teresina",
+  "gerado_em": "2026-11-30T10:27:29.821275",
+  "seed": 42,
+  "camadas": {
+    "raw": {
+      "arquivo": "data/raw\\BASE DE DADOS IA_2.xlsx",
+      "sha256": "767329a96c50390053943ac017310a2eed44be6fec9aac9810b40f37ec917fc4",
+      "registros": 136
+    },
+    "processed": {
+      "arquivo": "data/processed/catalogo_teresina.parquet",
+      "sha256": "ee5d355c5365a4450c188bc096bd5b04684c09fb921c3e9f7707d4a4d84d71f4",
+      "registros": 136
+    },
+    "curated": {
+      "arquivo": "data/curated/dataset_splits.pt",
+      "total_sequencias_unicas": 8000,
+      "split_80_10_10": {
+        "train": 6400,
+        "val": 800,
+        "test": 800
+      },
+      "intersecao_treino_teste": 0,
+      "vocab_size": 155,
+      "batch_size_justificativa": "Batch=64 equilibra variância estocástica do gradiente em ~64 passos/época e eficiência L2 em CPU."
+    }
+  }
+}
