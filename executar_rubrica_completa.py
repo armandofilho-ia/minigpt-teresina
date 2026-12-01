@@ -472,7 +472,7 @@ if __name__ == '__main__':
 
     # --- CONFIGURAÇÃO DOS 3 EXPERIMENTOS TRANSFORMER ---
     experimentos = [
-        {"nome": "EXP1_MiniGPT_d64_L2_Adam", "d_model": 64, "n_heads": 4, "n_layers": 2, "d_ff": 128, "lr": 3e-3, "wd": 0.0, "clip": 0.0, "epochs": 30},
+        {"nome": "EXP1_MiniGPT_d64_L2_AdamW", "d_model": 64, "n_heads": 4, "n_layers": 2, "d_ff": 128, "lr": 3e-3, "wd": 0.0, "clip": 0.0, "epochs": 30},
         {"nome": "EXP2_MiniGPT_d64_L3_AdamW", "d_model": 64, "n_heads": 4, "n_layers": 3, "d_ff": 128, "lr": 2e-3, "wd": 1e-2, "clip": 1.0, "epochs": 30},
         {"nome": "EXP3_MiniGPT_d128_L2_AdamW", "d_model": 128, "n_heads": 4, "n_layers": 2, "d_ff": 256, "lr": 2e-3, "wd": 1e-2, "clip": 1.0, "epochs": 30},
     ]
