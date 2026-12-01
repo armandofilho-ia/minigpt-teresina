@@ -13,11 +13,12 @@ from roteiros_teresina_pipeline import (
 app = FastAPI(
     title="MiniGPT-Teresina API",
     description="API de inferência generativa para roteiros turísticos personalizados em Teresina (PI).",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 MODEL_PATH = "minigpt_teresina.pt"
 model: Optional[MiniGPT_Teresina] = None
+
 
 def carregar_modelo() -> MiniGPT_Teresina:
     if not os.path.exists(MODEL_PATH):
@@ -27,17 +28,20 @@ def carregar_modelo() -> MiniGPT_Teresina:
     m.eval()
     return m
 
+
 @app.on_event("startup")
 def startup_event():
     global model
     if os.path.exists(MODEL_PATH):
         model = carregar_modelo()
 
+
 def normalizar_texto(texto: str) -> str:
     return "".join(
         c for c in unicodedata.normalize("NFD", texto.lower())
         if unicodedata.category(c) != "Mn"
     )
+
 
 def extrair_orcamento(txt: str) -> float:
     if re.search(r"\b(sem gastar|gratuito|gratuita|de graca|gratis|0 reais|zero reais|nao quero gastar)\b", txt):
@@ -56,6 +60,7 @@ def extrair_orcamento(txt: str) -> float:
     if re.search(r"\b(caro|luxo|sofisticado|sem limite|alto padrao|chique)\b", txt):
         return 180.0
     return 60.0
+
 
 def interpretar_prompt(texto_livre: str) -> dict:
     txt = normalizar_texto(texto_livre)
@@ -99,9 +104,46 @@ def interpretar_prompt(texto_livre: str) -> dict:
 
     return {"regiao": regiao, "orcamento_valor": orc_val, "orc_tok": orc_tok, "turno": turno, "pref": pref}
 
+
+def aplicar_garantia_orcamento(seq: list[str], ctx: dict) -> tuple[list[str], bool]:
+    """Garante 100% de conformidade financeira (hard constraint) após a amostragem neural."""
+    orc_teto = ctx["orcamento_valor"]
+    locs = [int(t[5:8]) for t in seq if t.startswith("<LOC_")]
+    locs_originais = list(locs)
+
+    if orc_teto == 0:
+        locs = [lid for lid in locs if catalogo[lid]["CUSTO_REAIS"] == 0]
+        if not locs:
+            gratuitos = [
+                lid for lid, info in catalogo.items()
+                if info["CUSTO_REAIS"] == 0 and info["REGIÃO"] == ctx["regiao"]
+            ]
+            if not gratuitos:
+                gratuitos = [lid for lid, info in catalogo.items() if info["CUSTO_REAIS"] == 0]
+            locs = gratuitos[:2]
+    else:
+        while len(locs) > 1 and sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs) > orc_teto:
+            mais_caro = max(locs, key=lambda lid: catalogo[lid]["CUSTO_REAIS"])
+            locs.remove(mais_caro)
+        if sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs) > orc_teto:
+            viaveis = [
+                lid for lid, info in catalogo.items()
+                if info["CUSTO_REAIS"] <= orc_teto and info["REGIÃO"] == ctx["regiao"]
+            ]
+            if not viaveis:
+                viaveis = [lid for lid, info in catalogo.items() if info["CUSTO_REAIS"] <= orc_teto]
+            locs = viaveis[:1]
+
+    prefixo = [t for t in seq if not t.startswith("<LOC_") and t != "<EOS>"]
+    seq_final = prefixo + [f"<LOC_{lid:03d}>" for lid in locs] + ["<EOS>"]
+    houve_poda = locs != locs_originais
+    return seq_final, houve_poda
+
+
 class GerarRequest(BaseModel):
     prompt: str = Field(..., min_length=3, examples=["Quero passear à tarde na zona leste e comer algo gastando até 100 reais"])
     temperatura: float = Field(0.6, ge=0.1, le=1.5)
+
 
 @app.get("/health")
 def health_check():
@@ -111,6 +153,7 @@ def health_check():
         "vocab_size": VOCAB_SIZE,
         "total_locais_catalogo": len(catalogo)
     }
+
 
 @app.post("/gerar")
 def gerar_roteiro_endpoint(req: GerarRequest):
@@ -122,9 +165,11 @@ def gerar_roteiro_endpoint(req: GerarRequest):
             raise HTTPException(status_code=503, detail=str(e))
 
     ctx = interpretar_prompt(req.prompt)
-    melhor_seq, melhor_det = None, None
-    for _ in range(8):
-        seq, det = model.gerar_roteiro(
+    orc_teto = ctx["orcamento_valor"]
+    melhor_seq = None
+
+    for _ in range(12):
+        seq, _ = model.gerar_roteiro(
             regiao=ctx["regiao"],
             orcamento_tok=ctx["orc_tok"],
             turno=ctx["turno"],
@@ -135,14 +180,16 @@ def gerar_roteiro_endpoint(req: GerarRequest):
         if not locs:
             continue
         custo = sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs)
-        melhor_seq, melhor_det = seq, det
-        if ctx["orcamento_valor"] == 0 and custo == 0:
+        melhor_seq = seq
+        if orc_teto == 0 and custo == 0:
             break
-        if ctx["orcamento_valor"] > 0 and 0 < custo <= ctx["orcamento_valor"]:
+        if orc_teto > 0 and 0 < custo <= orc_teto:
             break
 
     if not melhor_seq:
         raise HTTPException(status_code=422, detail="Não foi possível amostrar um roteiro válido.")
+
+    melhor_seq, ajustado_por_hard_constraint = aplicar_garantia_orcamento(melhor_seq, ctx)
 
     paradas = []
     custo_total, duracao_total = 0.0, 0
@@ -164,6 +211,7 @@ def gerar_roteiro_endpoint(req: GerarRequest):
     return {
         "contexto_extraido": ctx,
         "sequencia_tokens": melhor_seq,
+        "ajustado_por_hard_constraint": ajustado_por_hard_constraint,
         "custo_total_reais": custo_total,
         "duracao_total_min": duracao_total,
         "paradas": paradas

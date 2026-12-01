@@ -123,14 +123,12 @@ def interpretar_prompt_usuario(texto_livre: str) -> dict:
         "pref": pref
     }
 
-def gerar_com_restricao_orcamento(model, ctx: dict, temperatura: float, max_tentativas: int = 8):
-    """
-    Realiza amostragem autoregressiva via Softmax e valida restrição de teto financeiro
-    (evita estourar o valor informado ou devolver roteiro R$ 0 quando há verba disponível).
-    """
+def gerar_com_restricao_orcamento(modelo, ctx: dict, temperatura: float):
+    orc_teto = ctx["orcamento_valor"]
     melhor_seq, melhor_det = None, None
-    for _ in range(max_tentativas):
-        seq, det = model.gerar_roteiro(
+
+    for _ in range(12):
+        seq, det = modelo.gerar_roteiro(
             regiao=ctx["regiao"],
             orcamento_tok=ctx["orc_tok"],
             turno=ctx["turno"],
@@ -142,12 +140,39 @@ def gerar_com_restricao_orcamento(model, ctx: dict, temperatura: float, max_tent
             continue
         custo = sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs)
         melhor_seq, melhor_det = seq, det
+        if orc_teto == 0 and custo == 0:
+            break
+        if orc_teto > 0 and 0 < custo <= orc_teto:
+            break
 
-        # Se o usuário informou verba > 0, exige custo dentro do teto e pelo menos 1 item pago
-        if ctx["orcamento_valor"] == 0 and custo == 0:
-            return seq, det
-        if ctx["orcamento_valor"] > 0 and 0 < custo <= ctx["orcamento_valor"]:
-            return seq, det
+    # Garantia rígida (Hard Constraint): poda ou substitui caso ainda exceda o teto
+    if melhor_seq:
+        locs = [int(t[5:8]) for t in melhor_seq if t.startswith("<LOC_")]
+        if orc_teto == 0:
+            locs = [lid for lid in locs if catalogo[lid]["CUSTO_REAIS"] == 0]
+            if not locs:
+                gratuitos = [
+                    lid for lid, info in catalogo.items()
+                    if info["CUSTO_REAIS"] == 0 and info["REGIÃO"] == ctx["regiao"]
+                ]
+                if not gratuitos:
+                    gratuitos = [lid for lid, info in catalogo.items() if info["CUSTO_REAIS"] == 0]
+                locs = gratuitos[:2]
+        else:
+            while len(locs) > 1 and sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs) > orc_teto:
+                mais_caro = max(locs, key=lambda lid: catalogo[lid]["CUSTO_REAIS"])
+                locs.remove(mais_caro)
+            if sum(catalogo[lid]["CUSTO_REAIS"] for lid in locs) > orc_teto:
+                viaveis = [
+                    lid for lid, info in catalogo.items()
+                    if info["CUSTO_REAIS"] <= orc_teto and info["REGIÃO"] == ctx["regiao"]
+                ]
+                if not viaveis:
+                    viaveis = [lid for lid, info in catalogo.items() if info["CUSTO_REAIS"] <= orc_teto]
+                locs = viaveis[:1]
+
+        prefixo = [t for t in melhor_seq if not t.startswith("<LOC_") and t != "<EOS>"]
+        melhor_seq = prefixo + [f"<LOC_{lid:03d}>" for lid in locs] + ["<EOS>"]
 
     return melhor_seq, melhor_det
 
