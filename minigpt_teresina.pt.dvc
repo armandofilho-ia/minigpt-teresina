@@ -1,0 +1,5 @@
+outs:
+- md5: c308a17fb252daa061650e9638932884
+  size: 361780
+  hash: md5
+  path: minigpt_teresina.pt

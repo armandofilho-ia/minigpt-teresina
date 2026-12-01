@@ -5,3 +5,4 @@ __pycache__/
 mlruns/
 mlflow.db
 ckpt_*.pt
+/minigpt_teresina.pt
