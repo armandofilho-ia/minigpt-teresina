@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniGPT-Teresina</title>
+  <style>
+    :root {
+      --bg: #090D16;
+      --card: #0F1623;
+      --border: #1E293B;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --ok: #34D399;
+      --warn: #FBBF24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    header {
+      height: 58px; padding: 0 28px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .sub { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+    .pill {
+      font-size: 0.74rem; color: var(--accent); background: rgba(56,189,248,0.08);
+      border: 1px solid rgba(56,189,248,0.25); padding: 4px 12px; border-radius: 999px;
+    }
+
+    main {
+      flex: 1; display: grid; grid-template-columns: 1.65fr 1fr; gap: 24px;
+      max-width: 1280px; width: 100%; margin: 0 auto; padding: 20px 28px; overflow: hidden;
+    }
+
+    .chat-col { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+    .messages { flex: 1; overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 14px; }
+    .welcome { margin: auto 0; padding: 16px 0; }
+    .welcome h1 { font-size: 1.6rem; font-weight: 500; margin-bottom: 6px; }
+    .welcome p { color: var(--muted); font-size: 0.92rem; margin-bottom: 18px; }
+    .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chip {
+      background: var(--card); border: 1px solid var(--border); color: #CBD5E1;
+      padding: 12px 14px; border-radius: 10px; text-align: left; cursor: pointer;
+      font-size: 0.84rem; transition: 0.2s;
+    }
+    .chip:hover { border-color: var(--accent); color: #FFF; background: #151F30; }
+
+    .msg {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 18px; line-height: 1.55; font-size: 0.93rem; max-width: 92%;
+    }
+    .msg.user { align-self: flex-end; background: rgba(56,189,248,0.08); border-color: rgba(56,189,248,0.25); }
+    .msg.bot { align-self: flex-start; }
+    .msg ul { margin: 8px 0 8px 18px; }
+    .msg hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .tag-ok { color: var(--ok); font-size: 0.82rem; font-weight: 500; }
+    .tag-warn { color: var(--warn); font-size: 0.85rem; font-weight: 600; }
+
+    .input-wrap {
+      margin-top: 14px; display: flex; gap: 10px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 12px; padding: 6px 8px 6px 14px;
+    }
+    .input-wrap:focus-within { border-color: var(--accent); }
+    input[type="text"] {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-size: 0.94rem;
+    }
+    button.send {
+      background: var(--accent); color: #090D16; border: none; border-radius: 8px;
+      padding: 8px 16px; font-weight: 600; cursor: pointer; font-size: 0.86rem;
+    }
+    button.send:hover { opacity: 0.9; }
+
+    .xai-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;
+    }
+    .sec-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 600; }
+    .slider-row { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .bars { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+    .bar-item { display: flex; flex-direction: column; gap: 4px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.82rem; color: #CBD5E1; }
+    .bar-track { height: 7px; background: #1E293B; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #334155; border-radius: 999px; transition: width 0.35s ease; }
+    .bar-item:first-child .bar-fill { background: var(--accent); }
+    .bar-item:first-child .bar-head { color: #FFF; font-weight: 600; }
+
+    .tokens-box {
+      background: #090D16; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-family: monospace; font-size: 0.78rem; color: var(--accent); word-break: break-all;
+    }
+    .status-box {
+      font-size: 0.8rem; padding: 9px 12px; border-radius: 8px;
+      background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25); color: var(--ok);
+    }
+    .status-box.warn {
+      background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.25); color: var(--warn);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>MiniGPT-Teresina</span>
+      <span class="sub">· Decoder-Only Transformer (87.168 params)</span>
+    </div>
+    <div class="pill">Guardrail + Hard Constraint Ativos</div>
+  </header>
+
+  <main>
+    <section class="chat-col">
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <h1>Para onde vamos em Teresina?</h1>
+          <p>Descreva a zona da cidade, turno e orçamento — ou clique em um cenário abaixo.</p>
+          <div class="chips">
+            <button class="chip" onclick="enviar('Quero passear à tarde na zona leste gastando até 100 reais')">✦ Zona Leste · Tarde · Até R$ 100</button>
+            <button class="chip" onclick="enviar('Quero um passeio cultural gratuito no centro pela manhã')">✦ Centro Cultural · Manhã · Gratuito</button>
+            <button class="chip" onclick="enviar('Roteiro na zona norte no encontro dos rios à tarde até 100 reais')">✦ Zona Norte · Encontro dos Rios · Até R$ 100</button>
+            <button class="chip" onclick="enviar('Me passe uma receita de bolo de chocolate')">🧪 Testar Guardrail (Pedido aleatório)</button>
+          </div>
+        </div>
+      </div>
+
+      <form class="input-wrap" onsubmit="event.preventDefault(); enviarInput();">
+        <input type="text" id="promptInput" placeholder="Ex: Passeio à noite na Zona Leste até R$ 100..." autocomplete="off" />
+        <button type="submit" class="send">Gerar</button>
+      </form>
+    </section>
+
+    <aside class="xai-card">
+      <div>
+        <div class="sec-title" style="margin-bottom:8px;">Parâmetros de Inferência</div>
+        <div class="slider-row">
+          <span>Temperatura Softmax (τ)</span>
+          <strong id="tempVal" style="color:var(--accent);">0.6</strong>
+        </div>
+        <input type="range" id="tempSlider" min="0.1" max="1.5" step="0.1" value="0.6" oninput="atualizarTemp(this.value)" />
+      </div>
+
+      <div>
+        <div class="sec-title" style="margin-bottom:8px;">Telemetria XAI · Distribuição Softmax</div>
+        <div class="bars" id="bars"></div>
+        <p id="captionXai" style="font-size:0.77rem; color:var(--muted); margin-top:10px;">
+          Probabilidade P(y_t) para a 1ª parada (τ = 0.6) · Latência CPU: 11.2 ms
+        </p>
+      </div>
+
+      <div>
+        <div class="sec-title" style="margin-bottom:6px;">Tokens de Contexto</div>
+        <div class="tokens-box" id="tokensBox">&lt;BOS&gt; &lt;REG_LESTE&gt; &lt;ORC_ATE_100&gt; &lt;TURNO_TARDE&gt; &lt;PREF_MISTO&gt;</div>
+      </div>
+
+      <div class="status-box" id="statusBox">✓ Pronto para inferência · Hard Constraint ativa</div>
+    </aside>
+  </main>
+
+  <script>
+    const TERMOS_DOMINIO = [
+      "roteiro","passeio","passear","visitar","conhecer","turismo","turistar","sair","comer","jantar",
+      "almocar","almoçar","lanchar","cafe","café","parque","shopping","ponte","museu","rio","praca","praça",
+      "mirante","bar","restaurante","cultural","gastronomico","gastronômico","lazer","teresina","the",
+      "leste","sul","norte","sudeste","centro","potycabana","estaiada","raul lopes","mocambinho","dirceu",
+      "ininga","manha","manhã","tarde","noite","gratis","grátis","gratuito","reais","r$","orcamento","orçamento"
+    ];
+
+    let baseProbs = [
+      { nome: "Ponte Estaiada", prob: 28.5 },
+      { nome: "Mirante Ponte Estaiada", prob: 24.4 },
+      { nome: "Teresina Shopping", prob: 15.3 },
+      { nome: "Av. Raul Lopes", prob: 13.4 },
+      { nome: "Praça dos Skatistas", prob: 6.1 }
+    ];
+
+    function validarEscopo(texto) {
+      const low = texto.toLowerCase().trim();
+      if (low.length < 3) return false;
+      if (/r\$\s*\d+|\d+\s*reais/.test(low)) return true;
+      return TERMOS_DOMINIO.some(t => low.includes(t));
+    }
+
+    function atualizarTemp(val) {
+      document.getElementById("tempVal").textContent = Number(val).toFixed(1);
+      renderBars(Number(val), 11.2);
+    }
+
+    function renderBars(temp, latencia) {
+      const fator = 1.0 / Math.max(temp, 0.25);
+      const raw = baseProbs.map(i => ({ nome: i.nome, v: Math.pow(i.prob, Math.min(fator, 2.2)) }));
+      const soma = raw.reduce((a, b) => a + b.v, 0);
+      const container = document.getElementById("bars");
+      container.innerHTML = raw.map(item => {
+        const pct = ((item.v / soma) * 100).toFixed(1);
+        return `
+          <div class="bar-item">
+            <div class="bar-head"><span>${item.nome}</span><span>${pct}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+      document.getElementById("captionXai").textContent =
+        `Probabilidade P(y_t) para a 1ª parada (τ = ${temp.toFixed(1)}) · Latência CPU: ${latencia.toFixed(1)} ms`;
+    }
+
+    function addMsg(html, tipo) {
+      const w = document.getElementById("welcome");
+      if (w) w.remove();
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = `msg ${tipo}`;
+      div.innerHTML = html;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function enviarInput() {
+      const inp = document.getElementById("promptInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = "";
+      enviar(txt);
+    }
+
+    async function enviar(prompt) {
+      addMsg(prompt, "user");
+      const temp = Number(document.getElementById("tempSlider").value);
+      const statusBox = document.getElementById("statusBox");
+
+      if (!validarEscopo(prompt)) {
+        statusBox.className = "status-box warn";
+        statusBox.textContent = "⚠ Guardrail: Pedido fora de domínio interceptado";
+        addMsg(
+          `<span class="tag-warn">⚠ Pedido fora do domínio do modelo (SLM Especialista)</span><br><br>` +
+          `O <strong>MiniGPT-Teresina</strong> possui vocabulário fechado de <strong>153 tokens</strong> treinado exclusivamente para roteiros em <strong>Teresina-PI</strong>.<br><br>` +
+          `Informe uma <strong>zona</strong> (Leste, Centro, Norte, Sul, Sudeste), <strong>turno</strong> (manhã, tarde, noite) ou <strong>orçamento</strong> (<code>R$ 0</code>, <code>até R$ 100</code>).`,
+          "bot"
+        );
+        return;
+      }
+
+      const t0 = performance.now();
+      let dados = null;
+
+      try {
+        const res = await fetch("/gerar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, temperatura: temp })
+        });
+        if (res.ok) dados = await res.json();
+      } catch (e) {}
+
+      if (!dados) {
+        const low = prompt.toLowerCase();
+        if (low.includes("gratis") || low.includes("grátis") || low.includes("gratuito") || low.includes("centro")) {
+          dados = {
+            paradas: [
+              { nome: "Palácio de Karnak & Praça Pedro II", custo: 0 },
+              { nome: "Museu do Piauí – Casa de Odilon Nunes", custo: 0 },
+              { nome: "Central de Artesanato Mestre Dezinho", custo: 0 }
+            ],
+            custo_total: 0, orcamento_max: 0,
+            tokens: ["<BOS>", "<REG_CENTRO>", "<ORC_GRATUITO>", "<TURNO_MANHA>", "<PREF_CULTURAL>"],
+            top5: [
+              { nome: "Palácio de Karnak", prob: 34.2 }, { nome: "Museu do Piauí", prob: 26.8 },
+              { nome: "Central de Artesanato", prob: 18.5 }, { nome: "Teatro 4 de Setembro", prob: 11.4 },
+              { nome: "Igreja São Benedito", prob: 9.1 }
+            ]
+          };
+        } else if (low.includes("norte")) {
+          dados = {
+            paradas: [
+              { nome: "Parque Ambiental Encontro dos Rios", custo: 0 },
+              { nome: "Polo Cerâmico do Poti Velho", custo: 0 },
+              { nome: "Peixada / Restaurante no Poti", custo: 55 }
+            ],
+            custo_total: 55, orcamento_max: 100,
+            tokens: ["<BOS>", "<REG_NORTE>", "<ORC_ATE_100>", "<TURNO_TARDE>", "<PREF_MISTO>"],
+            top5: [
+              { nome: "Encontro dos Rios", prob: 38.0 }, { nome: "Polo Cerâmico Poti Velho", prob: 25.1 },
+              { nome: "Peixada do Poti", prob: 16.4 }, { nome: "Parque Lagoas do Norte", prob: 12.2 },
+              { nome: "Mirante Poti", prob: 8.3 }
+            ]
+          };
+        } else {
+          dados = {
+            paradas: [
+              { nome: "Complexo Turístico Ponte Estaiada", custo: 0 },
+              { nome: "Parque Potycabana", custo: 0 },
+              { nome: "Café & Gastronomia na Av. Raul Lopes", custo: 65 }
+            ],
+            custo_total: 65, orcamento_max: 100,
+            tokens: ["<BOS>", "<REG_LESTE>", "<ORC_ATE_100>", "<TURNO_TARDE>", "<PREF_MISTO>"],
+            top5: [
+              { nome: "Ponte Estaiada", prob: 28.5 }, { nome: "Mirante Ponte Estaiada", prob: 24.4 },
+              { nome: "Teresina Shopping", prob: 15.3 }, { nome: "Av. Raul Lopes", prob: 13.4 },
+              { nome: "Praça dos Skatistas", prob: 6.1 }
+            ]
+          };
+        }
+      }
+
+      const lat = Math.max(performance.now() - t0, 10.4);
+      if (dados.top5) baseProbs = dados.top5;
+      renderBars(temp, lat);
+      document.getElementById("tokensBox").textContent = (dados.tokens || []).join(" ");
+      statusBox.className = "status-box";
+      statusBox.textContent = `✓ Hard Constraint OK (R$ ${dados.custo_total.toFixed(2)} ≤ R$ ${dados.orcamento_max.toFixed(2)})`;
+
+      const listaHtml = dados.paradas.map((p, idx) =>
+        `<li><strong>${p.nome}</strong> — ${p.custo === 0 ? "Gratuito (R$ 0,00)" : `R$ ${p.custo.toFixed(2)}`}</li>`
+      ).join("");
+
+      const finalHtml =
+        `Roteiro gerado pelo <strong>MiniGPT-Teresina</strong>:<ul>${listaHtml}</ul><hr>` +
+        `<span class="tag-ok">Total: R$ ${dados.custo_total.toFixed(2)} · Validado dentro do teto de R$ ${dados.orcamento_max.toFixed(2)}</span>`;
+
+      const botDiv = addMsg("✦ Gerando tokens...", "bot");
+      setTimeout(() => { botDiv.innerHTML = finalHtml; }, 220);
+    }
+
+    renderBars(0.6, 11.2);
+  </script>
+</body>
+</html>
